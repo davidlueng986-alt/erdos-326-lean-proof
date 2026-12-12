@@ -1,0 +1,28 @@
+name: Lean 4 CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install elan
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch Mathlib cache and build
+        working-directory: lean
+        run: |
+          lake exe cache get
+          lake build
+
+      - name: Audit axioms (warnings as errors)
+        working-directory: lean
+        run: lake env lean -DwarningAsError=true Erdos326.lean
