@@ -1,0 +1,491 @@
+\documentclass[11pt]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\card}[1]{\lvert #1 \rvert}
+
+\title[A Minimal Asymptotic Basis of Order $2$ with Quadratic Limit]{A Minimal Asymptotic Basis of Order $2$ with Nonzero Quadratic Limit (Erd\H{o}s Problem \#326)}
+
+\author{Liang Wan Yiu David}
+\address{[Affiliation / Email]}
+\email{[Affiliation / Email]}
+
+\date{December 12, 2026}
+
+\subjclass[2020]{Primary 11B13; Secondary 11B75, 68V20}
+\keywords{Minimal asymptotic basis, additive bases of order $2$, Cassels bases, Erd\H{o}s--Graham conjecture, Lean~4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+Erd\H{o}s and Graham~(1980) asked whether there exists a minimal asymptotic additive basis $A = \{a_1 < a_2 < \cdots\} \subset \N$ of order~$2$ such that $\lim_{k\to\infty} a_k / k^2$ exists and is nonzero, and conjectured that no such basis exists (Erd\H{o}s Problem~\#326). We refute this conjecture by constructing an explicit minimal asymptotic additive basis $C \subset \N_0$ of order~$2$ with $C + C = \N_0$ and $\lim_{k\to\infty} c_k / k^2 = 1/10000$ (and hence a shifted positive-integer basis $C' = C + 1 \subset \N_{>0}$ with $C' + C' = \N_{\ge 2}$ and the same quadratic limit). The construction superimposes two pairwise-coprime prime-step Cassels bases with a stage-by-stage witness and collateral-repair procedure aligned to coarse quadratic bin boundaries. Every step of the proof has been formally verified in Lean~4 (\texttt{v4.36.0}) with Mathlib, depending only on the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+A set $A \subseteq \N_0$ (or $A \subseteq \N_{>0}$) is an \emph{asymptotic additive basis of order~$2$} if every sufficiently large integer can be written as a sum $a + b$ with $a, b \in A$. It is a \emph{minimal} asymptotic basis of order~$2$ if no proper subset $A \setminus \{x\}$ ($x \in A$) is an asymptotic basis of order~$2$; equivalently, every element $x \in A$ has infinitely many \emph{witness sums} $N \in A + A$ whose representations in $A + A$ all involve $x$. Minimal asymptotic bases were introduced by St\"{o}hr~\cite{Stohr1955} and studied extensively by H\"{a}rtter~\cite{Hartter1956} and Nathanson~\cite{Nathanson1974}.
+
+If $A = \{a_0 < a_1 < \cdots\}$ is any asymptotic basis of order~$2$, then $\card{A \cap [0, x]}^2 \ge x - O(1)$, so $a_k = O(k^2)$ along infinitely many indices; Cassels~\cite{Cassels1957} famously constructed bases of order~$2$ with $a_k / k^2 \to c > 0$ (see also Nathanson~\cite{Nathanson2010}). In their 1980 monograph~\cite[p.~51]{ErdosGraham1980}, Erd\H{o}s and Graham asked whether a \emph{minimal} asymptotic basis of order~$2$ can exhibit a nonzero quadratic limit $\lim_{k\to\infty} a_k / k^2 = c \neq 0$ (Erd\H{o}s Problem~\#326~\cite{BloomErdos326}), and conjectured that the answer is negative.
+
+\begin{theorem}[Main Theorem]\label{thm:main}
+There exists a strictly increasing sequence $a \colon \N_0 \to \N_0$ whose range $C = \{a_0 < a_1 < \cdots\}$ satisfies:
+\begin{enumerate}
+  \item $C + C = \N_0$ (in particular, $C$ is an asymptotic additive basis of order~$2$);
+  \item $C$ is minimal: for every $x \in C$, the set $C \setminus \{x\}$ is not an asymptotic additive basis of order~$2$;
+  \item $\lim_{k\to\infty} \dfrac{a_k}{k^2} = \dfrac{1}{10000} > 0$.
+\end{enumerate}
+Moreover, the shifted set $C' := \{x + 1 : x \in C\} \subset \N_{>0}$ satisfies $C' + C' = \N_{\ge 2}$, is a minimal asymptotic additive basis of order~$2$, and its strictly increasing enumeration $c'_k = a_k + 1$ satisfies $\lim_{k\to\infty} c'_k / k^2 = 1/10000 > 0$.
+\end{theorem}
+
+\subsection*{Overview of the construction and stage-boundary discipline}
+The proof combines two independent prime-step Cassels bases $A^{(0)}, A^{(1)}$ whose step sizes are pairwise distinct primes obtained from Bertrand's postulate in disjoint dyadic windows. Each $A^{(s)}$ is an exact basis of order~$2$ for $\N_0$ in which every integer has a canonical representation from blocks at distance at most~$2$. Crucially, the gap between consecutive elements of $A^{(s)}$ exceeds a constant multiple of $\sqrt{a}$, so every coarse bin $I_i = (B_i, B_{i+1}]$ formed by grouping three consecutive quadratic bins ($B_i := \lfloor (3i)^2 / 10000 \rfloor$) contains at most~$2$ elements of the skeleton $\mathcal{S} := A^{(0)} \cup A^{(1)}$.
+
+Because the target running count grows by~$3$ per coarse bin while $\mathcal{S}$ contributes at most~$2$, normal bin filling reduces any bounded counting excess by at least~$1$ per coarse bin. At each inductive stage $r$, given a frozen prefix $p$ up to a coarse bin boundary $B_{r_0}$ and a target element $a \in p$:
+\begin{enumerate}
+  \item We choose a large coarse bin index $t$ and set $X = B_t$, $L = B_{2t}$, and $Y = B_{1000t}$. We first fill all coarse bins normally from $B_{r_0}$ up to the \emph{complete coarse bin boundary} $Y$, obtaining a finite background $B \subseteq [0, Y]$ whose running count is exact on $[t, 1000t]$. In particular, the bin containing the future witness target $N$ is already completed before freezing, and the final stage cutoff $Y$ is rounded up to a coarse bin boundary.
+  \item An averaging argument over odd integers in $(2L, 3L]$ selects an odd target $N$ whose set $D$ of upper summands in $B$ has $\card{D} < 400000$ and lies strictly above $L$.
+  \item Rather than leaving deficits or relying on filler room in an arbitrarily truncated bin at $N$, each deleted endpoint $d \in D$ is \emph{replaced within its own coarse bin} by a fresh integer $w$ that creates no representation of $N$. This leaves the coarse-bin count profile of $(B \setminus D) \cup R$ identically equal to that of $B$ at every bin boundary.
+  \item Installing the single witness $N - a$ makes $\{a, N - a\}$ the unique unordered representation of $N$. Because the two Cassels bases have pairwise coprime prime steps, the set $H$ of collateral holes $n \neq N$ losing both canonical representations has uniformly bounded cardinality $\card{H} \le M_{\max} := 49 \cdot 81921 \cdot 400000^2$ and lies strictly inside $(2X, Y]$. Each hole is repaired by adding at most one point in $(X, Y]$ without creating a second representation of $N$ (additions above $N$ cannot represent $N$, while holes below $N$ are repaired by an avoided-shift lemma).
+\end{enumerate}
+Since all modifications occur strictly above $X \ge B_{r_0}$, earlier frozen prefixes and witnesses remain undisturbed, and all future canonical representations of integers $n > Y$ remain intact. A Cantor-pairing dovetail ensures every element of $C$ receives arbitrarily large witnesses.
+
+\section{Two Coprime Prime-Step Cassels Bases}\label{sec:cassels}
+
+For $s \in \{0, 1\}$, set $c_s := 3$ if $s = 0$ and $c_s := 6$ if $s = 1$. Define $q_0^{(s)} := 1$, and for each $i \ge 1$ invoke Bertrand's postulate to choose a prime
+\[
+  q_i^{(s)} \in \bigl(c_s \cdot 4^i,\, 2 c_s \cdot 4^i\bigr].
+\]
+Because $3 \cdot 4^i < 6 \cdot 4^i < 12 \cdot 4^i = 3 \cdot 4^{i+1} < q_{i+1}^{(0)}$ for all $i \ge 1$, the primes $\{q_i^{(s)} : i \ge 1,\, s \in \{0, 1\}\}$ are pairwise distinct. Hence:
+\begin{itemize}
+  \item $q_0^{(s)} < q_1^{(s)} < q_2^{(s)} < \cdots$ is strictly increasing and $\gcd(q_i^{(s)}, q_j^{(s)}) = 1$ for all $i \neq j$;
+  \item $\gcd(q_i^{(0)}, q_j^{(1)}) = 1$ for \emph{all} $i, j \ge 0$.
+\end{itemize}
+
+For $s \in \{0, 1\}$ and $i \ge 0$, define the block length, block width, and block start by
+\begin{gather*}
+  m_i^{(s)} := q_{i+1}^{(s)} + q_{i+2}^{(s)}, \qquad w_i^{(s)} := m_i^{(s)} q_i^{(s)}, \\
+  Q_0^{(s)} := 0, \qquad Q_{i+1}^{(s)} := Q_i^{(s)} + w_i^{(s)}.
+\end{gather*}
+Define the $i$-th Cassels block, the $s$-th Cassels basis, and the combined skeleton by
+\[
+  A_i^{(s)} := \bigl\{Q_i^{(s)} + t q_i^{(s)} : 0 \le t \le m_i^{(s)}\bigr\}, \quad A^{(s)} := \bigcup_{i=0}^\infty A_i^{(s)}, \quad \mathcal{S} := A^{(0)} \cup A^{(1)}.
+\]
+Note that $A_i^{(s)} \subseteq [Q_i^{(s)}, Q_{i+1}^{(s)}]$, with $Q_{i+1}^{(s)}$ shared as the endpoint of $A_i^{(s)}$ and the start of $A_{i+1}^{(s)}$.
+
+\begin{lemma}[Scale bounds for Cassels blocks]\label{lem:cassels-bounds}
+For $s \in \{0, 1\}$:
+\begin{enumerate}
+  \item $20 c_s 4^i < m_i^{(s)} \le 40 c_s 4^i$ for all $i \ge 0$;
+  \item $20 c_s^2 16^i < w_i^{(s)} \le 80 c_s^2 16^i$ for all $i \ge 1$;
+  \item $4 w_i^{(s)} \le w_{i+1}^{(s)}$ for all $i \ge 0$;
+  \item $Q_i^{(s)} \le 6 c_s^2 16^i$ for all $i \ge 0$, and $c_s^2 16^i \le Q_i^{(s)}$ for all $i \ge 2$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Using $c_s 4^k < q_k^{(s)} \le 2 c_s 4^k$ for $k \in \{i+1, i+2\}$ gives $m_i^{(s)} > c_s 4^i (4 + 16) = 20 c_s 4^i$ and $m_i^{(s)} \le 2 c_s 4^i (4 + 16) = 40 c_s 4^i$.
+
+(2) Multiplying (1) by $c_s 4^i < q_i^{(s)} \le 2 c_s 4^i$ for $i \ge 1$ yields $20 c_s^2 16^i < w_i^{(s)} \le 80 c_s^2 16^i$.
+
+(3) For $i = 0$, $4 w_0^{(s)} = 4 m_0^{(s)} \le 160 c_s < 320 c_s^2 < w_1^{(s)}$ (both for $c_0 = 3$ and $c_1 = 6$). For $i \ge 1$, $4 w_i^{(s)} \le 320 c_s^2 16^i = 20 c_s^2 16^{i+1} < w_{i+1}^{(s)}$.
+
+(4) For the upper bound, $Q_0^{(s)} = 0$, and by induction $Q_{i+1}^{(s)} = Q_i^{(s)} + w_i^{(s)} \le (6 + 80) c_s^2 16^i \le 96 c_s^2 16^i = 6 c_s^2 16^{i+1}$ (noting $w_0^{(s)} = m_0^{(s)} \le 40 c_s \le 80 c_s^2$). For the lower bound with $i \ge 2$, write $i = k + 1$ ($k \ge 1$); then $Q_{k+1}^{(s)} \ge w_k^{(s)} > 20 c_s^2 16^k > 16 c_s^2 16^k = c_s^2 16^{k+1}$.
+\end{proof}
+
+\begin{proposition}[Nearby Cassels representations]\label{prop:cassels-rep}
+For every $s \in \{0, 1\}$ and every $n \in \N_0$, there exist block indices $i \le j \le i + 2$ and elements $x \in A_i^{(s)}$, $y \in A_j^{(s)}$ such that $x + y = n$.
+\end{proposition}
+
+\begin{proof}
+Drop the superscript $(s)$. If $n \le 2 Q_1 = 2 m_0$, take $i = j = 0$, $x = \min(n, m_0)$, and $y = n - x$; since $q_0 = 1$, both lie in $A_0 = [0, m_0]$.
+
+Otherwise $n > 2 Q_1$. Since $Q_k$ is strictly increasing, let $k \ge 2$ be minimal with $n < 2 Q_k$ and set $i := k - 2$, so that $2 Q_{i+1} \le n \le 2 Q_{i+2}$. Observe that whenever $\gcd(q_i, q_j) = 1$, any interval $[t_0, t_0 + q_j - 1]$ of $q_j$ consecutive integers contains a unique $t$ solving $Q_i + Q_j + t q_i \equiv n \pmod{q_j}$.
+\begin{itemize}
+  \item \emph{Case 1:} $n \le Q_i + Q_{i+2} + (q_{i+2} + 1) q_i$. Set $j := i + 1$ and $t_0 := q_{i+2} + 1$. Since $\gcd(q_i, q_{i+1}) = 1$, pick $t \in [q_{i+2} + 1, q_{i+2} + q_{i+1}] = [q_{i+2} + 1, m_i]$ with $Q_i + Q_{i+1} + t q_i \equiv n \pmod{q_{i+1}}$. Because $t \le m_i$, we have $Q_i + Q_{i+1} + t q_i \le Q_i + Q_{i+1} + w_i = 2 Q_{i+1} \le n$, and because $t \ge q_{i+2} + 1$,
+  \[
+    n - (Q_i + Q_{i+1} + t q_i) \le Q_{i+2} - Q_{i+1} = w_{i+1} = m_{i+1} q_{i+1}.
+  \]
+  Thus $v := (n - Q_i - Q_{i+1} - t q_i) / q_{i+1}$ is an integer in $[0, m_{i+1}]$, giving $x = Q_i + t q_i \in A_i$ and $y = Q_{i+1} + v q_{i+1} \in A_{i+1}$ with $x + y = n$.
+  \item \emph{Case 2:} $n > Q_i + Q_{i+2} + (q_{i+2} + 1) q_i$. Set $j := i + 2$ and $t_0 := 0$. Since $\gcd(q_i, q_{i+2}) = 1$, pick $t \in [0, q_{i+2} - 1] \subseteq [0, m_i]$ with $Q_i + Q_{i+2} + t q_i \equiv n \pmod{q_{i+2}}$. Then $Q_i + Q_{i+2} + t q_i < n$, while by Lemma~\ref{lem:cassels-bounds}(3) ($4 w_i \le w_{i+1}$ and $4 w_{i+1} \le w_{i+2}$),
+  \[
+    n - (Q_i + Q_{i+2} + t q_i) \le 2 Q_{i+2} - Q_i - Q_{i+2} = w_i + w_{i+1} \le w_{i+2} = m_{i+2} q_{i+2}.
+  \]
+  Hence $v := (n - Q_i - Q_{i+2} - t q_i) / q_{i+2} \in [0, m_{i+2}]$, giving $x \in A_i$ and $y \in A_{i+2}$ with $x + y = n$. \qedhere
+\end{itemize}
+\end{proof}
+
+By Proposition~\ref{prop:cassels-rep}, for each $s \in \{0, 1\}$ and $n \in \N_0$ we fix a canonical representation $\operatorname{rep}^{(s)}(n) = (x^{(s)}(n), y^{(s)}(n))$ together with block indices $i^{(s)}(n) \le j^{(s)}(n) \le i^{(s)}(n) + 2$ such that $x^{(s)}(n) \in A_{i^{(s)}(n)}^{(s)}$, $y^{(s)}(n) \in A_{j^{(s)}(n)}^{(s)}$, and $x^{(s)}(n) + y^{(s)}(n) = n$.
+
+\section{Spacing, Coarse Quadratic Bins, and Normal Filling}\label{sec:bins}
+
+\begin{lemma}[Square-root spacing in $A^{(s)}$]\label{lem:gap}
+For $s \in \{0, 1\}$ and any $x, y \in A^{(s)}$ with $Q_1^{(s)} \le x < y$, we have
+\[
+  x < 96 (y - x)^2.
+\]
+\end{lemma}
+
+\begin{proof}
+Represent $x \in A_i^{(s)}$ with $x < Q_{i+1}^{(s)}$ and $y \in A_j^{(s)}$ with $y < Q_{j+1}^{(s)}$. Since $x \ge Q_1^{(s)}$, we have $i \ge 1$; since $x < y$, we have $i \le j$. Whether $j = i$ (so $x, y$ are distinct points of the arithmetic progression $A_i^{(s)}$ of step $q_i^{(s)}$) or $j > i$ (so $x \le Q_{i+1}^{(s)} - q_i^{(s)} \le Q_j^{(s)} - q_i^{(s)} \le y - q_i^{(s)}$), we obtain $y - x \ge q_i^{(s)}$. Using Lemma~\ref{lem:cassels-bounds}(4) and $c_s 4^i < q_i^{(s)}$,
+\[
+  x < Q_{i+1}^{(s)} \le 6 c_s^2 16^{i+1} = 96 (c_s 4^i)^2 \le 96 (q_i^{(s)})^2 \le 96 (y - x)^2. \qedhere
+\]
+\end{proof}
+
+Define the quadratic bin boundaries and coarse bin boundaries (grouping three consecutive quadratic bins) by
+\[
+  b_m := \left\lfloor \frac{m^2}{10000} \right\rfloor, \qquad B_i := b_{3i} = \left\lfloor \frac{(3i)^2}{10000} \right\rfloor \qquad (m, i \in \N_0).
+\]
+Notice that $d^2 b_m \le b_{dm}$ and $d^2 B_i \le B_{di}$ for all $d, m, i \in \N_0$. For any $x \in \N_0$, let $\operatorname{bin}(x) := \min \{i \in \N_0 : x \le B_i\}$, so that $\operatorname{bin}(x) \le i \iff x \le B_i$, and $\operatorname{bin}(x) = i + 1 \iff B_i < x \le B_{i+1}$. For a finite set $S \subset \N_0$, set $c(S, i) := \card{S \cap [0, B_i]}$.
+
+\begin{lemma}[Sparsity of $\mathcal{S}$ in coarse bins]\label{lem:bin-sparsity}
+\begin{enumerate}
+  \item For every $m \ge 10009$ and every $s \in \{0, 1\}$, the interval $(b_m, b_{m+3}]$ contains at most $1$ element of $A^{(s)}$, and hence at most $2$ elements of $\mathcal{S} = A^{(0)} \cup A^{(1)}$.
+  \item In particular, for every $i \ge 4000$, the coarse bin $I_i := (B_i, B_{i+1}]$ satisfies $\card{I_i \cap \mathcal{S}} \le 2$ and $\card{I_i} \ge 5$.
+  \item For any $i, d \in \N_0$ with $1000(d + 1) \le i$, we have $B_{i+1} - B_i \ge d$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Suppose $b_m < x < y \le b_{m+3}$ with $m \ge 10009$. Since $10000 b_{m+3} \le (m+3)^2 = m^2 + 6m + 9$ and $m^2 < 10000(b_m + 1) \le 10000 x$, we get $10000(y - x) \le (m + 3)^2 - (m^2 + 1) + 10000 - 1 \le 7m$ (as $m \ge 10009$). Squaring gives $100 (y - x)^2 \le \frac{49}{1000000} m^2 < \frac{m^2}{10000} < x$. On the other hand, $Q_1^{(s)} = m_0^{(s)} \le 40 c_s \le 240 < 10000 \le b_m < x$, so if $x, y \in A^{(s)}$ then Lemma~\ref{lem:gap} yields $x < 96(y - x)^2$, a contradiction. Thus $\card{A^{(s)} \cap (b_m, b_{m+3}]} \le 1$, and summing over $s \in \{0, 1\}$ gives $\card{\mathcal{S} \cap (b_m, b_{m+3}]} \le 2$.
+
+(2)--(3) Since $(3(i+1))^2 - (3i)^2 = 18i + 9$, the definition of $B_i$ yields $B_{i+1} - B_i \ge d$ whenever $18i + 9 \ge 10000(d + 1)$. This holds for $d = 5$ when $i \ge 4000$ (where also $3i \ge 12000 \ge 10009$), and for arbitrary $d$ when $i \ge 1000(d + 1)$.
+\end{proof}
+
+\begin{definition}[Stage prefix and future intactness]\label{def:stage-prefix}
+Fix $i_0 := 20000$ and an excess parameter $E \in \N_0$. A finite set $P \subset \N_0$ is \emph{intact after $Y$} if for every $s \in \{0, 1\}$ and every $n > Y$, any summand of $\operatorname{rep}^{(s)}(n)$ lying in $[0, Y]$ belongs to $P$. A \emph{stage prefix} at coarse bin index $r \ge i_0$ with excess bound $E$ is a pair $(r, P)$ such that:
+\begin{enumerate}
+  \item $P \subseteq [0, B_r]$;
+  \item every $n \in [0, B_r]$ is represented in $P + P$;
+  \item $P$ is intact after $B_r$;
+  \item $3i + 2 \le c(P, i) \le 3i + 2 + E$ for every $i$ with $i_0 \le i \le r$.
+\end{enumerate}
+\end{definition}
+
+\begin{lemma}[Initialization and normal filling]\label{lem:normal-fill}
+\begin{enumerate}
+  \item For every $E \in \N_0$, there exists an initial stage prefix $(i_0, P_0)$ at $i_0 = 20000$ with $c(P_0, i_0) = 3 i_0 + 2$ and $\mathcal{S} \cap [0, B_{i_0}] \subseteq P_0$.
+  \item Given a stage prefix $(r_0, P)$ with excess bound $E$ and any $j \ge r_0$, there exists a finite set $B \subseteq [0, B_j]$ such that:
+  \begin{itemize}
+    \item $B \cap [0, B_{r_0}] = P$ and $\mathcal{S} \cap (B_{r_0}, B_j] \subseteq B$;
+    \item for every $i \in [i_0, j]$,
+    \[
+      3i + 2 \le c(B, i) \le 3i + 2 + \max\bigl(0,\, E - (i - r_0)\bigr).
+    \]
+  \end{itemize}
+  In particular, for every $i \in [r_0 + E, j]$ the running count is exact: $c(B, i) = 3i + 2$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) By Lemma~\ref{lem:bin-sparsity}(2), $\card{\mathcal{S} \cap [0, B_{i_0}]} \le (B_{4000} + 1) + 2(i_0 - 4000) = 14401 + 32000 = 46401 \le 60002 = 3 i_0 + 2$, whereas $\card{[0, B_{i_0}]} = B_{20000} + 1 = 360001 \ge 3 i_0 + 2$. Adding $3 i_0 + 2 - \card{\mathcal{S} \cap [0, B_{i_0}]}$ arbitrary fresh elements of $[0, B_{i_0}]$ gives $P_0$. Coverage of $[0, B_{i_0}]$ follows from Proposition~\ref{prop:cassels-rep} applied to $A^{(0)} \subseteq \mathcal{S}$, and intactness after $B_{i_0}$ is immediate since $\mathcal{S} \cap [0, B_{i_0}] \subseteq P_0$.
+
+(2) Proceed by induction on $j \ge r_0$. At step $i \to i + 1$ (with $i \ge r_0 \ge i_0 \ge 4000$), given $B_i^{\text{cur}} \subseteq [0, B_i]$ with $\card{B_i^{\text{cur}}} \ge 3i + 2$, set $G := I_i \cap \mathcal{S}$. By Lemma~\ref{lem:bin-sparsity}(2), $\card{G} \le 2$ and $\card{I_i} \ge 5$, so $\card{I_i \setminus G} \ge 3$. Put $\nu := \max\bigl(0,\, (3(i+1) + 2) - (\card{B_i^{\text{cur}}} + \card{G})\bigr) \le 3 \le \card{I_i \setminus G}$, choose a subset $F \subseteq I_i \setminus G$ of size $\nu$, and set $B_{i+1}^{\text{cur}} := B_i^{\text{cur}} \cup G \cup F$. Then $\card{B_{i+1}^{\text{cur}}} = \max(3(i+1) + 2,\, \card{B_i^{\text{cur}}} + \card{G}) \le \max(3(i+1) + 2,\, \card{B_i^{\text{cur}}} + 2)$, so any surplus above $3i + 2$ drops by at least~$1$.
+\end{proof}
+
+\section{Uniform Bound on Collateral Holes}\label{sec:collateral}
+
+For a finite deletion set $D \subset \N_0$, $s \in \{0, 1\}$, and $n \in \N_0$, we say that $n$ \emph{hits $D$ in basis $s$}, written $\operatorname{Hits}(D, s, n)$, if $x^{(s)}(n) \in D$ or $y^{(s)}(n) \in D$.
+
+\begin{lemma}[Horizon of affected sums]\label{lem:horizon}
+Let $s \in \{0, 1\}$, $L \ge Q_2^{(s)}$, and $D \subseteq (L, U]$. If $\operatorname{Hits}(D, s, n)$, then
+\[
+  L < n \le 24577 U.
+\]
+\end{lemma}
+
+\begin{proof}
+Write $n = d + z$ with $d \in D \cap A_i^{(s)}$ and $z \in A_j^{(s)}$, where $\card{i - j} \le 2$. Since $d > L \ge Q_2^{(s)}$, we have $i \ge 2$ (otherwise $d \le Q_{i+1}^{(s)} \le Q_2^{(s)}$). By Lemma~\ref{lem:cassels-bounds}(4), $c_s^2 16^i \le Q_i^{(s)} \le d$ and
+\[
+  z \le Q_{j+1}^{(s)} \le Q_{i+3}^{(s)} \le 6 c_s^2 16^{i+3} = 24576 c_s^2 16^i \le 24576 d.
+\]
+Therefore $L < d \le d + z = n \le 24577 d \le 24577 U$.
+\end{proof}
+
+\begin{lemma}[Intersection of two coprime progressions]\label{lem:coprime-ap}
+Let $p, q \ge 1$ with $\gcd(p, q) = 1$, and let $a, b, M, N \in \N_0$. Then
+\[
+  \card{\{a + t p : 0 \le t \le M\} \cap \{b + u q : 0 \le u \le N\}} \le \left\lfloor \frac{M}{q} \right\rfloor + 1.
+\]
+\end{lemma}
+
+\begin{proof}
+For every $n$ in the intersection, $t = (n - a)/p \in [0, M]$ is uniquely determined by $n$, and $a + tp \equiv b \pmod{q}$ fixes $t \bmod q$ uniquely since $\gcd(p, q) = 1$. Hence the map $n \mapsto \lfloor t / q \rfloor$ injects the intersection into $\{0, 1, \dots, \lfloor M / q \rfloor\}$.
+\end{proof}
+
+\begin{proposition}[Uniform collateral damage bound]\label{prop:collateral}
+Suppose $L \ge \max(Q_4^{(0)}, Q_4^{(1)})$, $U \le 3L$, and $D \subseteq (L, U]$. Let $H$ be any finite set of integers $n$ satisfying both $\operatorname{Hits}(D, 0, n)$ and $\operatorname{Hits}(D, 1, n)$. Then
+\[
+  \card{H} \le 49 \cdot 81921 \cdot \card{D}^2.
+\]
+\end{proposition}
+
+\begin{proof}
+Call a block index $i$ \emph{active} if there exist $s \in \{0, 1\}$ and $d \in (L, U] \cap A_i^{(s)}$. If no index is active, then $H = \emptyset$. Otherwise let $\ell_0$ be the smallest active index, witnessed by $(s_0, d_0)$. Since $d_0 > L \ge Q_4^{(s_0)}$, we have $\ell_0 \ge 4$.
+
+For any other active index $i$ witnessed by $(s, d)$, we have $i \ge 4$ and $d \le U \le 3L < 3 d_0$. We claim $i \le \ell_0 + 2$: if $i \ge \ell_0 + 3$, then Lemma~\ref{lem:cassels-bounds}(4) and $9 \le c_s^2, c_{s_0}^2 \le 36$ give
+\[
+  d \ge c_s^2 16^i \ge 9 \cdot 256 \cdot 16^{\ell_0 + 1} = 2304 \cdot 16^{\ell_0 + 1} > 648 \cdot 16^{\ell_0 + 1} \ge 3 \cdot 6 c_{s_0}^2 16^{\ell_0 + 1} \ge 3 d_0,
+\]
+a contradiction. Thus every active block index lies in $[\ell_0, \ell_0 + 2]$.
+
+Consequently, whenever $n \in H$ satisfies $\operatorname{Hits}(D, 0, n)$ and $\operatorname{Hits}(D, 1, n)$, we can write $n = d + x = e + y$ with $d, e \in D$, $x \in A_i^{(0)}$, $y \in A_j^{(1)}$, and $i, j \in I := [\ell_0 - 2, \ell_0 + 4]$ (since partner blocks are within distance~$2$ of the active block). Note $\card{I} = 7$, and every $i, j \in I$ satisfies $j \ge 2$ and $i \le j + 6$. By Lemma~\ref{lem:cassels-bounds}(1) and $q_j^{(1)} > 6 \cdot 4^j$,
+\[
+  m_i^{(0)} \le 120 \cdot 4^i \le 120 \cdot 4^{j+6} = 81920 \cdot (6 \cdot 4^j) < 81920 \cdot q_j^{(1)},
+\]
+so $\lfloor m_i^{(0)} / q_j^{(1)} \rfloor \le 81920$. Since $\gcd(q_i^{(0)}, q_j^{(1)}) = 1$, Lemma~\ref{lem:coprime-ap} bounds each slice $(d, e, i, j) \in D^2 \times I^2$ by $81921$. Summing over all $49 \card{D}^2$ tuples yields $\card{H} \le 49 \cdot 81921 \cdot \card{D}^2$.
+\end{proof}
+
+We now fix once and for all the absolute constants
+\[
+  M_{\max} := 49 \cdot 81921 \cdot 400000^2, \qquad E := M_{\max} + 1.
+\]
+
+\section{Stage Extension: Target Selection, In-Bin Replacement, and Repair}\label{sec:stage}
+
+In this section we prove the inductive step advancing a stage prefix $(r_0, P)$ with excess bound $E$ and a designated element $a \in P$.
+
+\subsection{Target selection by averaging}
+For any finite set $S \subset \N_0$ and integer $n \in \N_0$, define the set of \emph{upper endpoints}
+\[
+  U(S, n) := \{y \in S : y \le n,\; n - y < y,\; n - y \in S\}.
+\]
+
+\begin{lemma}[Odd target with few upper endpoints]\label{lem:odd-target}
+Let $S \subset \N_0$ be finite and $m \ge 200$ satisfy $\card{S \cap [0, 3 b_m]} \le 3m$. Then there exists an odd integer $N \in (2 b_m, 3 b_m]$ with $\card{U(S, N)} < 400000$. Moreover, every $d \in U(S, N)$ satisfies $b_m < d \le N$, and $N \notin (S \setminus U(S, N)) + (S \setminus U(S, N))$.
+\end{lemma}
+
+\begin{proof}
+Set $L := b_m$ and $S' := S \cap [0, 3L]$. Consider the set $T := \{2L + 2k + 1 : 0 \le k < \lfloor L/2 \rfloor\}$ of $\lfloor L/2 \rfloor$ odd targets in $(2L, 3L]$. Note $U(S, n) = U(S', n)$ for every $n \in T$. The map $(n, y) \mapsto (n - y, y)$ injects $\bigsqcup_{n \in T} U(S', n)$ into $S' \times S'$, so
+\[
+  \sum_{n \in T} \card{U(S, n)} \le \card{S'}^2 \le 9 m^2.
+\]
+Since $m \ge 200$, we have $L = b_m \ge b_{200} = 4$ and $m^2 < 10000(L + 1)$, which gives $9 m^2 < 90000(L + 1) < 400000 \lfloor L/2 \rfloor = 400000 \card{T}$. Hence some $N \in T$ has $\card{U(S, N)} < 400000$. If $d \in U(S, N)$, then $2d > N > 2L$, so $L < d \le N$. Finally, because $N$ is odd, any representation $x + y = N$ with $x, y \in S$ has $x \neq y$, so $\max(x, y) \in U(S, N)$, proving $N \notin (S \setminus U(S, N)) + (S \setminus U(S, N))$.
+\end{proof}
+
+\subsection{Local window counts and in-bin replacement}
+For a finite set $S \subset \N_0$ and $u, w \in \N_0$, write $W_S(u, w) := \card{S \cap [u, u + w]}$.
+
+\begin{lemma}[Uniform local window counts]\label{lem:local-count}
+Let $S \subset \N_0$ be finite, and suppose $d \ge 1$, $J \ge 1000(d + 1)$, and $\card{\{x \in S : \operatorname{bin}(x) = i\}} \le p$ for all $i > J$.
+\begin{enumerate}
+  \item For all $u, w \in \N_0$, $W_S(u, w) \le c(S, J) + p(\lfloor w / d \rfloor + 2)$.
+  \item If $u > B_J$ and $w < d$, then $W_S(u, w) \le 2p$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:bin-sparsity}(3), every coarse bin $I_i$ with $i \ge J$ has width at least $d$, so $B_k - B_i \ge (k - i) d$ for all $k \ge i \ge J$. Consequently, any $x \in [u, u + w]$ with $x > B_J$ has $\operatorname{bin}(x) \in [\ell, \ell + \lfloor w/d \rfloor + 1]$, where $\ell := \max(\operatorname{bin}(u), J + 1)$. This interval of bin indices has cardinality $\lfloor w/d \rfloor + 2$, each containing at most $p$ elements of $S$. Separating $x \le B_J$ from $x > B_J$ gives (1); when $u > B_J$ and $w < d$, no point has $x \le B_J$ and $\lfloor w/d \rfloor = 0$, giving (2).
+\end{proof}
+
+\begin{lemma}[In-bin endpoint replacement]\label{lem:replace}
+Let $B, D \subset \N_0$ be finite with $D \subseteq B$, and let $N$ be odd with $N \notin (B \setminus D) + (B \setminus D)$. Suppose that for every $P \subset \N_0$ with $\card{P} < \card{D}$ and every $d \in D$, there exists $w \notin B \cup P$ with $\operatorname{bin}(w) = \operatorname{bin}(d)$ such that $w + z \neq N$ for all $z \in (B \setminus D) \cup P$. Then there exists $R \subset \N_0$ disjoint from $B$ such that $\card{R} = \card{D}$, $c((B \setminus D) \cup R, i) = c(B, i)$ for every $i \in \N_0$, and $N \notin ((B \setminus D) \cup R) + ((B \setminus D) \cup R)$.
+\end{lemma}
+
+\begin{proof}
+Induct on subsets $G \subseteq D$ to construct $R_G$ disjoint from $B$ with the exact same bin-index multiset as $G$ and $N \notin ((B \setminus D) \cup R_G) + ((B \setminus D) \cup R_G)$. At step $G \mapsto G \cup \{d\}$, the hypothesis supplies $w \notin B \cup R_G$ with $\operatorname{bin}(w) = \operatorname{bin}(d)$ avoiding all $N - z$ for $z \in (B \setminus D) \cup R_G$, and $2w \neq N$ since $N$ is odd. At $G = D$, matching bin counts implies $c((B \setminus D) \cup R, i) = c(B, i)$ for every $i$.
+\end{proof}
+
+\subsection{Avoided shifts and hole repair}
+
+\begin{lemma}[Avoided shifts]\label{lem:shifts}
+Let $S \subset \N_0$ be finite and $d \ge 1$.
+\begin{enumerate}
+  \item If $0 \in S$ and $\card{S \cap [0, X]} \cdot d \le X$, then there exists $u \in S$ with $u + d \le X$ and $u + d \notin S$.
+  \item If $\Pi \subseteq S \cap [0, X]$ satisfies $W_S(d, X) < \card{\Pi}$, then there exists $u \in S$ with $u \le X$ and $u + d \notin S$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Put $A := S \cap [0, X]$. The $\card{A} + 1$ distinct multiples $k d$ ($0 \le k \le \card{A}$) all lie in $[0, X]$, so they cannot all belong to $S$. Letting $k \ge 1$ be least with $kd \notin S$ (since $0 \in S$), $u := (k - 1)d \in S$ satisfies $u + d = kd \le X$ and $u + d \notin S$.
+
+(2) Otherwise $u \mapsto u + d$ injects $\Pi$ into $S \cap [d, d + X]$, contradicting $W_S(d, X) < \card{\Pi}$.
+\end{proof}
+
+\begin{theorem}[Stage extension]\label{thm:advance}
+Let $(r_0, P_0)$ be a stage prefix at $i_0 = 20000$ with excess bound $E = M_{\max} + 1$, and let $a \in P_0$. Then there exist a stage prefix $(j, T)$ with $r_0 < j$ and an odd integer $N \in (B_{r_0}, B_j]$ such that:
+\begin{enumerate}
+  \item $T \cap [0, B_{r_0}] = P_0$;
+  \item every representation $x + y = N$ with $x, y \in T$ satisfies $x = a$ or $y = a$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Define absolute parameters depending only on $i_0, M_{\max}, E$:
+\begin{align*}
+  \mathrm{cap} &:= E + 3, \qquad \mathrm{spacing} := 16(\mathrm{cap} + 1), \\
+  J &:= \max\bigl(i_0,\, 1000(\mathrm{spacing} + 1)\bigr), \qquad \mathrm{prefixCap} := 3J + 2 + E, \\
+  W &:= \mathrm{spacing} \cdot 4(\mathrm{prefixCap} + 2\mathrm{cap} + 400000 + 1), \\
+  Q &:= \mathrm{prefixCap} + \mathrm{cap}\bigl(\lfloor W / \mathrm{spacing} \rfloor + 2\bigr), \\
+  \mathrm{palBin} &:= \max(i_0,\, 2\mathrm{cap} + 400000 + M_{\max} + 1) + 1, \qquad \mathrm{palWidth} := B_{\mathrm{palBin}}, \\
+  \mathrm{shiftStart} &:= 1000(\mathrm{palWidth} + 2) + i_0, \qquad \mathrm{shiftCut} := B_{\mathrm{shiftStart}}.
+\end{align*}
+Direct arithmetic verifies $2Q + 2 \cdot 400000 < W$. Choose a coarse bin index $t$ satisfying
+\[
+  t > r_0, \quad t \ge r_0 + E, \quad t \ge J, \quad t \ge \mathrm{palBin}, \quad t \ge 1000(W + 1),
+\]
+\[
+  t \ge 10000 \cdot \mathrm{shiftCut}, \quad t \ge 10000(Q_4^{(s)} + 1) \quad (s \in \{0, 1\}),
+\]
+and set $X := B_t$, $L := B_{2t} = b_{6t}$, $j := 1000t$, and $Y := B_j$. Then $B_{r_0} \le X$, $2X \le 4X \le L$, $250000 L \le Y$, and $Q_4^{(s)} \le L$ for $s \in \{0, 1\}$.
+
+\medskip\noindent
+\emph{Step 1: Normal background fill through $Y$.}
+Apply Lemma~\ref{lem:normal-fill}(2) to extend $(r_0, P_0)$ normally to $B \subseteq [0, Y]$. Then $B \cap [0, B_{r_0}] = P_0$, $\mathcal{S} \cap (B_{r_0}, Y] \subseteq B$, $3i + 2 \le c(B, i) \le 3i + 2 + E$ for all $i \in [i_0, j]$, and $c(B, i) = 3i + 2$ for all $i \in [t, j]$. In particular, every coarse bin $i > i_0$ contains at most $(3i + 2 + E) - (3(i-1) + 2) = E + 3 = \mathrm{cap}$ elements of $B$, so Lemma~\ref{lem:local-count}(1) yields $W_B(u, W) \le Q$ for all $u \in \N_0$. Also $0 \in P_0 \subseteq B$ (since $0 \in P_0 + P_0$).
+
+\medskip\noindent
+\emph{Step 2: Odd target selection.}
+Since $3L \le 4L \le B_{4t}$, we have $\card{B \cap [0, 3L]} \le c(B, 4t) = 12t + 2 \le 3(6t)$ and $6t \ge 200$. By Lemma~\ref{lem:odd-target} with $m = 6t$, there is an odd $N \in (2L, 3L]$ such that $D := U(B, N)$ satisfies $\card{D} < 400000$, $D \subseteq (L, N]$, and $N \notin (B \setminus D) + (B \setminus D)$. Moreover $24577 N \le 73731 L \le 250000 L \le Y$.
+
+\medskip\noindent
+\emph{Step 3: In-bin replacement of $D$.}
+For any $P$ with $\card{P} < \card{D} < 400000$ and any $d \in D$, put $k := \operatorname{bin}(d) - 1$. Since $d > L = B_{2t}$, we have $k \ge 2t \ge 1000(W + 1)$, so Lemma~\ref{lem:bin-sparsity}(3) gives $B_k + W \le B_{k+1}$. Inside the subinterval $[B_k + 1, B_k + W] \subseteq I_k$, the points of $B \cup P$ occupy at most $Q + \card{P}$ positions, and the reflected points $\{w : N - w \in B \cup P\}$ occupy at most $Q + \card{P}$ positions (since $w \mapsto N - w$ maps into a window of length $W$). As $2Q + 2\card{P} < 2Q + 2 \cdot 400000 < W$, there is a fresh $w \in I_k \setminus (B \cup P)$ with $w + z \neq N$ for all $z \in B \cup P$. Lemma~\ref{lem:replace} therefore produces $R$ disjoint from $B$ with $\card{R} = \card{D}$, $R \subseteq (L, Y]$, $c((B \setminus D) \cup R, i) = c(B, i)$ for every $i$, and $N \notin ((B \setminus D) \cup R) + ((B \setminus D) \cup R)$.
+
+\medskip\noindent
+\emph{Step 4: Witness installation.}
+Set $S := ((B \setminus D) \cup R) \cup \{N - a\}$. Since $a \in P_0 \subseteq B \cap [0, X]$ and $D \subseteq (L, N]$ with $X < L$, we have $a \in B \setminus D$, while $N - a > 2L - X > X$. Because $N$ is odd and $N \notin ((B \setminus D) \cup R) + ((B \setminus D) \cup R)$, the pair $\{a, N - a\}$ is the unique unordered representation of $N$ in $S + S$.
+
+\medskip\noindent
+\emph{Step 5: Repairing collateral holes.}
+Define $H := \{n \le Y : n \neq N,\; \operatorname{Hits}(D, 0, n) \land \operatorname{Hits}(D, 1, n)\}$. By Proposition~\ref{prop:collateral}, $\card{H} \le 49 \cdot 81921 \cdot \card{D}^2 \le M_{\max}$, and by Lemma~\ref{lem:horizon}, every $n \in H$ satisfies $2X < L < n \le Y$. We repair the elements of $H$ one by one, maintaining a finite repair set $P \subseteq (X, Y]$ with $\card{P} \le \card{H}$ such that every representation of $N$ in $(S \cup P) + (S \cup P)$ still uses $a$:
+\begin{itemize}
+  \item If $n > N$: add $w := n \in (X, Y]$. Then $0 + w = n$, and $w > N$ cannot participate in any sum equal to $N$.
+  \item If $2X < n < N$: put $d := N - n > 0$, and let $S_{\mathrm{cur}} := S \cup P$. If $d \le \mathrm{shiftCut}$, then $S_{\mathrm{cur}} \cap [0, X] = B \cap [0, X]$ has cardinality $3t + 2$, and $(3t + 2) d \le (3t + 2)\,\mathrm{shiftCut} \le X$ (as $t \ge 10000\,\mathrm{shiftCut}$); Lemma~\ref{lem:shifts}(1) gives $u \in S_{\mathrm{cur}}$ with $u + d \le X$ and $u + d \notin S_{\mathrm{cur}}$. If $d > \mathrm{shiftCut} = B_{\mathrm{shiftStart}}$, let $\Pi := B \cap [0, \mathrm{palWidth}] \subseteq S_{\mathrm{cur}} \cap [0, X]$. By Lemma~\ref{lem:local-count}(2) (with $J = \mathrm{shiftStart}$ and bin width $\ge \mathrm{palWidth} + 1$), $W_B(d, \mathrm{palWidth}) \le 2\mathrm{cap}$. Hence
+  \[
+    W_{S_{\mathrm{cur}}}(d, \mathrm{palWidth}) \le 2\mathrm{cap} + \card{R} + \card{P} + 1 < \mathrm{palBin} \le 3\mathrm{palBin} + 2 \le \card{\Pi},
+  \]
+  and Lemma~\ref{lem:shifts}(2) again gives $u \in S_{\mathrm{cur}} \cap [0, X]$ with $u + d \notin S_{\mathrm{cur}}$. In both cases, add $w := n - u$. Then $X < 2X - X < w \le n < Y$, $u + w = n$, $2w \neq N$ ($N$ is odd), and $w + z = N \iff z = u + d \notin S_{\mathrm{cur}}$, so no new representation of $N$ is created.
+\end{itemize}
+
+\medskip\noindent
+\emph{Step 6: Verification of stage invariants.}
+Set $T := S \cup P = ((B \setminus D) \cup R) \cup (\{N - a\} \cup P) \subseteq [0, Y]$.
+\begin{itemize}
+  \item \emph{Freeze preservation:} Since $D, R, N - a, P$ all lie strictly above $X \ge B_{r_0}$, we have $T \cap [0, X] = B \cap [0, X]$, hence $T \cap [0, B_{r_0}] = P_0$.
+  \item \emph{Coverage of $[0, Y]$:} Every $n \le B_{r_0}$ is covered by $P_0 \subseteq T$; $N = a + (N - a)$; every $n \in H$ is repaired by $P$; and every other $n \in (B_{r_0}, Y]$ avoids hitting $D$ in at least one basis $s \in \{0, 1\}$, so its canonical representation $\operatorname{rep}^{(s)}(n)$ lies in $B \setminus D \subseteq T$ (by intactness of $P_0$ after $B_{r_0}$ and $\mathcal{S} \cap (B_{r_0}, Y] \subseteq B$).
+  \item \emph{Intactness after $Y$:} For any $n > Y \ge 24577 N$ and $s \in \{0, 1\}$, Lemma~\ref{lem:horizon} implies $\neg\operatorname{Hits}(D, s, n)$. Thus any summand of $\operatorname{rep}^{(s)}(n)$ in $[0, Y]$ belongs to $B \setminus D \subseteq T$.
+  \item \emph{Running counts:} For $i \in [i_0, t]$, $c(T, i) = c(B, i) \in [3i + 2, 3i + 2 + E]$. For $i \in (t, j]$, $c((B \setminus D) \cup R, i) = c(B, i) = 3i + 2$ and $\card{\{N - a\} \cup P} \le 1 + M_{\max} = E$, giving $3i + 2 \le c(T, i) \le 3i + 2 + E$.
+\end{itemize}
+Thus $(j, T)$ is a valid stage prefix with $r_0 < j$ and odd witness $N \in (B_{r_0}, B_j]$ for $a$.
+\end{proof}
+
+\section{Infinite Assembly and Proof of the Main Theorem}\label{sec:assembly}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Let $(r_0, P_0)$ be the initial stage prefix at $i_0 = 20000$ with excess bound $E = M_{\max} + 1$ from Lemma~\ref{lem:normal-fill}(1). Using the Cantor pairing bijection $\langle \cdot, \cdot \rangle \colon \N_0 \times \N_0 \to \N_0$ with first projection $\pi_1$, construct a sequence of stage prefixes $(r_k, P_k)_{k \ge 0}$ recursively: at step $k$, if $\pi_1(k) \in P_k$, apply Theorem~\ref{thm:advance} to $(r_k, P_k)$ and $a = \pi_1(k)$ to obtain $(r_{k+1}, P_{k+1})$ and witness $N_{k+1} \in (B_{r_k}, B_{r_{k+1}}]$; otherwise apply Theorem~\ref{thm:advance} with $a = 0 \in P_k$.
+
+Set $C := \bigcup_{k=0}^\infty P_k$. Because $r_0 < r_1 < \cdots$ is strictly increasing and $P_{k+1} \cap [0, B_{r_k}] = P_k$ for all $k$, we have $x \in C \iff x \in P_k$ whenever $x \le B_{r_k}$, and $r_k \ge k$ for all $k$.
+
+\medskip\noindent
+\emph{Basis of order~$2$.}
+For any $n \in \N_0$, set $k := 10000(n + 1)$. Then $n \le b_k \le B_k \le B_{r_k}$, so $n \in P_k + P_k \subseteq C + C$. Hence $C + C = \N_0$.
+
+\medskip\noindent
+\emph{Minimality.}
+Let $a \in C$ and $M \in \N_0$. Choose $i$ with $a \in P_i$, and set $k := \langle a, \max(i, 10000(M + 1))\rangle$. Then $k \ge i$ (so $a \in P_k$), $\pi_1(k) = a$, and $k \ge 10000(M + 1)$ (so $B_{r_k} \ge M$). Stage $k \to k + 1$ produces a witness $N_{k+1} > B_{r_k} \ge M$ with $N_{k+1} \le B_{r_{k+1}}$ such that every representation $x + y = N_{k+1}$ in $P_{k+1} + P_{k+1}$ uses $a$. Since any $x, y \in C$ with $x + y = N_{k+1}$ satisfy $x, y \le B_{r_{k+1}}$, they lie in $P_{k+1}$, so $x = a$ or $y = a$. Thus $N_{k+1} \notin (C \setminus \{a\}) + (C \setminus \{a\})$. As $M$ was arbitrary, $C \setminus \{a\}$ is not an asymptotic basis of order~$2$.
+
+\medskip\noindent
+\emph{Quadratic limit.}
+Let $m_0 := 3 i_0 = 60000$ and $E' := E + 4$. For any $m \ge m_0$, put $\ell := \lfloor m/3 \rfloor \ge i_0$ and $u := \lceil m/3 \rceil \le r_u$, so $3\ell \le m \le 3u$, $m \le 3\ell + 2$, and $3u + 2 \le m + 4$. Since $C$ agrees with $P_u$ on $[0, B_u]$ and $b_{3\ell} \le b_m \le b_{3u}$,
+\[
+  m \le 3\ell + 2 \le \card{C \cap [0, B_\ell]} \le \card{C \cap [0, b_m]} \le \card{C \cap [0, B_u]} \le 3u + 2 + E \le m + E'.
+\]
+Let $a_0 < a_1 < \cdots$ be the strictly increasing enumeration of $C$ (which is infinite since $C + C = \N_0$). For $k \ge m_0 + E' + 2$, the upper bound at $m = k - (E' + 1)$ gives $\card{C \cap [0, b_{k - E' - 1}]} \le k - 1$, so $a_k > b_{k - E' - 1} \ge (k - E' - 1)^2 / 10000 - 1$. The lower bound at $m = k + 1$ gives $\card{C \cap [0, b_{k+1}]} \ge k + 1$, so $a_k \le b_{k+1} \le (k + 1)^2 / 10000$. Dividing by $k^2$ and letting $k \to \infty$ yields $\lim_{k\to\infty} a_k / k^2 = 1/10000$.
+
+\medskip\noindent
+\emph{Positive-integer shift.}
+Finally, $C' := \{x + 1 : x \in C\} \subset \N_{>0}$ satisfies $C' + C' = \N_{\ge 2}$, preserves minimality via the shifted witnesses $N_{k+1} + 2$, and has $c'_k / k^2 = (a_k + 1)/k^2 \to 1/10000$.
+\end{proof}
+
+\section{Formal Verification in Lean~4}\label{sec:lean}
+\sloppy
+
+The entire proof of Theorem~\ref{thm:main} has been formally verified in Lean~4~\cite{deMouraUllrich2021} using Mathlib~\cite{mathlib2020}, in the repository \texttt{davidlueng986-alt/erdos-326-lean-proof}. The Lean project is pinned to toolchain \texttt{leanprover/lean4:v4.36.0} (\texttt{lean/lean-toolchain}) and Mathlib commit \texttt{fc4f59e577feb1a4956671bc04ac18aaaf8cd842} (\texttt{lean/lakefile.toml} and \texttt{lean/lake-manifest.json}).
+
+\subsection*{Reproducing the verification}
+With \texttt{elan} installed, the build and axiom audit are reproduced from the \texttt{lean/} directory by:
+\begin{verbatim}
+lake exe cache get
+lake build
+lake env lean -DwarningAsError=true Erdos326.lean
+\end{verbatim}
+The Lean sources contain no \texttt{sorry}, \texttt{admit}, custom \texttt{axiom}, or \texttt{native\_decide}.
+
+\subsection*{Audited theorems and equivalence with Formal Conjectures}
+The root audit file \texttt{lean/Erdos326.lean} imports \texttt{Erdos326.Statement} and executes \texttt{\#print axioms} on three top-level theorems:
+\begin{itemize}
+  \item \texttt{Erdos326.erdos\_326\_fixed\_limit} (\texttt{Closure.lean}): proves the existence of $a \colon \N \to \N$ strictly increasing such that $\operatorname{range}(a)$ is a minimal asymptotic basis of order~$2$ and $(a_k : \R) / k^2 \to 1/10000$.
+  \item \texttt{Erdos326.erdos\_326} (\texttt{Closure.lean}): deduces the existential statement with some $c \neq 0$.
+  \item \texttt{Erdos326.erdos\_326\_cofinite} (\texttt{Statement.lean}): proves the equivalent formulation using the cofinite filter and pointwise sumset predicate $\forall^{\mathrm{f}} n \text{ in } \mathrm{cofinite},\, n \in 2 \cdot A$ from Google DeepMind's \texttt{formal-conjectures} repository~\cite{FormalConjectures326}, via the equivalence lemma \texttt{Erdos326.asymptotic\_basis\_iff\_cofinite\_sum}.
+\end{itemize}
+For all three theorems, \texttt{\#print axioms} reports only the three standard Lean~4 / Mathlib axioms:
+{\footnotesize
+\begin{verbatim}
+'Erdos326.erdos_326' depends on axioms:
+  [propext, Classical.choice, Quot.sound]
+'Erdos326.erdos_326_fixed_limit' depends on axioms:
+  [propext, Classical.choice, Quot.sound]
+'Erdos326.erdos_326_cofinite' depends on axioms:
+  [propext, Classical.choice, Quot.sound]
+\end{verbatim}
+}
+
+\subsection*{Module map}
+Table~\ref{tab:modules} summarizes the correspondence between the sections of this paper and the Lean~4 modules under \texttt{lean/Erdos326/}.
+
+\begin{table}[ht]
+\centering
+\caption{Correspondence between manuscript sections and Lean~4 modules.}
+\label{tab:modules}
+{\small
+\begin{tabular}{@{}l l p{6.2cm}@{}}
+\toprule
+Lean module & Paper section & Main verified results \\
+\midrule
+\texttt{Cassels.lean} & Section~\ref{sec:cassels} & Prime-step bases, block bounds, nearby representations \\
+\texttt{Spacing.lean} & Section~\ref{sec:bins} & Gap bound $x < 96(y-x)^2$, $\le 2$ skeleton points per coarse bin \\
+\texttt{Bins.lean} & Section~\ref{sec:bins} & Coarse bins $B_i$, \texttt{StagePrefix}, normal filling and excess decay \\
+\texttt{Initial.lean} & Section~\ref{sec:bins} & Initial prefix at $i_0 = 20000$ \\
+\texttt{Collateral.lean} & Section~\ref{sec:collateral} & Horizon $24577 U$ and uniform bound $49 \cdot 81921 \cdot \card{D}^2$ \\
+\texttt{Witness.lean} & Section~\ref{sec:stage} & Averaging, endpoint deletion, witness installation, hole repair \\
+\texttt{LocalCount.lean} & Section~\ref{sec:stage} & Uniform window counts and in-bin replacement availability \\
+\texttt{Stage.lean} & Section~\ref{sec:stage} & Odd target selection, in-bin replacement, avoided shifts, finite stage \\
+\texttt{Closure.lean} & Section~\ref{sec:stage} & \texttt{advance\_stage}, \texttt{erdos\_326\_fixed\_limit}, \texttt{erdos\_326} \\
+\texttt{Assembly.lean} & Section~\ref{sec:assembly} & Cantor-pairing dovetail, infinite basis and witness assembly \\
+\texttt{Reduction.lean} & Section~\ref{sec:assembly} & Minimality, quadratic limit $1/10000$, $+1$ shift to $\N_{>0}$ \\
+\texttt{Statement.lean} & Section~\ref{sec:lean} & Equivalence with \texttt{formal-conjectures} cofinite sumset statement \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\section*{Acknowledgments}
+The Lean~4 formalization was developed with AI assistance.
+
+\bibliographystyle{amsplain}
+\bibliography{refs}
+
+\end{document}
